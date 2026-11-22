@@ -11,7 +11,7 @@ import (
 
 // A machine's devices, time zone and port groups.
 //
-// Devices are the cluster's own (a GPU, a USB controller), passed through to
+// Devices are the cluster's own USB devices (a controller, one device), passed through to
 // a machine by id; livellm devices lists the ones this workspace's machines
 // may be given and how many are free. --devices a,b on a create or a set
 // names them (on a set '' takes them all off); left out, a machine keeps its

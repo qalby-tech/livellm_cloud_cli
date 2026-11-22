@@ -50,7 +50,7 @@ const usage = `livellm — your machines, browsers, apps and databases.
   livellm cores                              dedicated cores: the clock speeds a machine may ask for,
                                              their CPU model and how many of each fit on one server
                                              (servers of one speed: none to choose)
-  livellm devices                            the devices a machine can be given (a GPU, a USB controller):
+  livellm devices                            the USB devices a machine can be given (a controller, one device):
                                              how many are free, and this workspace's machines that have one
 
   livellm gpu models [--use machine|apps] [--from T --to T]

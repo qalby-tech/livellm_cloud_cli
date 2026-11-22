@@ -3,6 +3,16 @@
 Releasing: add an entry below, then tag `vX.Y.Z`. CI builds a binary for each
 platform and attaches them to the GitHub release.
 
+## Unreleased
+
+- `livellm devices` and `--devices` are USB only (a controller or one
+  device): a machine's GPU is one of the workspace's GPUs, given with
+  `--gpu`. The API refuses a GPU named in devices (`gpu_not_a_device`).
+- Port groups: a game-streaming server such as Sunshine tells its client its
+  own port numbers, so it takes a mirrored group with its base port set
+  inside it (the README no longer says a shifted group lines up for
+  Moonlight).
+
 ## 0.16.0
 
 - A machine's NVIDIA driver: `livellm driver ID` (its state with a

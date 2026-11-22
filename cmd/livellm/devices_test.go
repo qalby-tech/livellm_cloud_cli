@@ -20,7 +20,7 @@ func TestCreateMachineDevicesAndTimeZone(t *testing.T) {
 		return p
 	}
 	box := write("box.json", `{"id":"box","cpus":4}`)
-	gpu := write("gpu.json", `{"id":"box","devices":["rtx5090","usb-1"]}`)
+	usb2 := write("usb2.json", `{"id":"box","devices":["usb-2","usb-1"]}`)
 	zoned := write("zoned.json", `{"id":"box","timeZone":"Europe/Moscow"}`)
 	web := write("web.json", `{"id":"web","image":"nginx"}`)
 
@@ -29,18 +29,18 @@ func TestCreateMachineDevicesAndTimeZone(t *testing.T) {
 		args []string
 		want map[string]any
 	}{
-		{"devices", []string{"vm-windows", "-f", box, "--devices", "rtx5090, usb-1"},
-			map[string]any{"id": "box", "cpus": float64(4), "devices": []any{"rtx5090", "usb-1"}}},
-		{"the file's devices again, in another order", []string{"vm-ubuntu", "-f", gpu, "--devices", "usb-1,rtx5090"},
-			map[string]any{"id": "box", "devices": []any{"usb-1", "rtx5090"}}},
-		{"the file's devices alone", []string{"vm-ubuntu", "-f", gpu},
-			map[string]any{"id": "box", "devices": []any{"rtx5090", "usb-1"}}},
+		{"devices", []string{"vm-windows", "-f", box, "--devices", "usb-2, usb-1"},
+			map[string]any{"id": "box", "cpus": float64(4), "devices": []any{"usb-2", "usb-1"}}},
+		{"the file's devices again, in another order", []string{"vm-ubuntu", "-f", usb2, "--devices", "usb-1,usb-2"},
+			map[string]any{"id": "box", "devices": []any{"usb-1", "usb-2"}}},
+		{"the file's devices alone", []string{"vm-ubuntu", "-f", usb2},
+			map[string]any{"id": "box", "devices": []any{"usb-2", "usb-1"}}},
 		{"a time zone", []string{"vm-ubuntu-desktop", "-f", box, "--timezone", "Europe/Moscow"},
 			map[string]any{"id": "box", "cpus": float64(4), "timeZone": "Europe/Moscow"}},
 		{"the file's time zone again", []string{"vm-ubuntu", "-f", zoned, "--timezone", "Europe/Moscow"},
 			map[string]any{"id": "box", "timeZone": "Europe/Moscow"}},
-		{"devices, a time zone and dedicated cores", []string{"vm-windows", "-f", box, "--devices", "rtx5090", "--timezone", "Asia/Almaty", "--dedicated-cores"},
-			map[string]any{"id": "box", "cpus": float64(4), "devices": []any{"rtx5090"}, "timeZone": "Asia/Almaty", "dedicatedCores": true}},
+		{"devices, a time zone and dedicated cores", []string{"vm-windows", "-f", box, "--devices", "usb-2", "--timezone", "Asia/Almaty", "--dedicated-cores"},
+			map[string]any{"id": "box", "cpus": float64(4), "devices": []any{"usb-2"}, "timeZone": "Asia/Almaty", "dedicatedCores": true}},
 	} {
 		f := newFakeAPI(t)
 		if err := cmdCreate(c.args); err != nil {
@@ -68,11 +68,11 @@ func TestCreateMachineDevicesAndTimeZone(t *testing.T) {
 		args []string
 		says string
 	}{
-		"devices the file disagrees with": {[]string{"vm-ubuntu", "-f", gpu, "--devices", "rtx5090"}, "gpu.json says devices rtx5090, usb-1 and --devices says devices rtx5090: change one of them"},
-		"no devices beside the file's":    {[]string{"vm-ubuntu", "-f", gpu, "--devices", ""}, "gpu.json says devices rtx5090, usb-1 and --devices says no devices: change one of them"},
-		"a device twice":                  {[]string{"vm-ubuntu", "-f", box, "--devices", "rtx5090,rtx5090"}, "--devices names rtx5090 twice"},
-		"devices on an app":               {[]string{"pod", "-f", web, "--devices", "rtx5090"}, "--devices goes with a machine"},
-		"devices on a browser":            {[]string{"browser", "--id", "b", "--devices", "rtx5090"}, "--devices goes with a machine"},
+		"devices the file disagrees with": {[]string{"vm-ubuntu", "-f", usb2, "--devices", "usb-2"}, "usb2.json says devices usb-2, usb-1 and --devices says devices usb-2: change one of them"},
+		"no devices beside the file's":    {[]string{"vm-ubuntu", "-f", usb2, "--devices", ""}, "usb2.json says devices usb-2, usb-1 and --devices says no devices: change one of them"},
+		"a device twice":                  {[]string{"vm-ubuntu", "-f", box, "--devices", "usb-2,usb-2"}, "--devices names usb-2 twice"},
+		"devices on an app":               {[]string{"pod", "-f", web, "--devices", "usb-2"}, "--devices goes with a machine"},
+		"devices on a browser":            {[]string{"browser", "--id", "b", "--devices", "usb-2"}, "--devices goes with a machine"},
 		"a time zone the file disagrees":  {[]string{"vm-ubuntu", "-f", zoned, "--timezone", "UTC"}, "zoned.json says the time zone Europe/Moscow and --timezone says UTC: change one of them"},
 		"a time zone on an app":           {[]string{"pod", "-f", web, "--timezone", "UTC"}, "--timezone goes with create of a browser or a machine"},
 		"a locale on a machine":           {[]string{"vm-ubuntu", "-f", box, "--locale", "ru-RU"}, "go with create browser"},
@@ -95,8 +95,8 @@ func TestSetMachineDevices(t *testing.T) {
 	dir := t.TempDir()
 	mem := filepath.Join(dir, "mem.json")
 	_ = os.WriteFile(mem, []byte(`{"vm":{"memory":"16Gi"}}`), 0o600)
-	gpu := filepath.Join(dir, "gpu.json")
-	_ = os.WriteFile(gpu, []byte(`{"vm":{"devices":["rtx5090"]}}`), 0o600)
+	usb2 := filepath.Join(dir, "usb2.json")
+	_ = os.WriteFile(usb2, []byte(`{"vm":{"devices":["usb-2"]}}`), 0o600)
 	zone := filepath.Join(dir, "zone.json")
 	_ = os.WriteFile(zone, []byte(`{"vm":{"timeZone":"UTC","memory":"8Gi"}}`), 0o600)
 	empty := filepath.Join(dir, "empty.json")
@@ -111,18 +111,18 @@ func TestSetMachineDevices(t *testing.T) {
 		args       []string
 		want       map[string]any
 	}{
-		{"devices", "the devices change at box's next restart (livellm restart box)", []string{"box", "--devices", "rtx5090"},
-			map[string]any{"vm": map[string]any{"devices": []any{"rtx5090"}}}},
+		{"devices", "the devices change at box's next restart (livellm restart box)", []string{"box", "--devices", "usb-2"},
+			map[string]any{"vm": map[string]any{"devices": []any{"usb-2"}}}},
 		{"all taken off", "the devices change at box's next restart", []string{"box", "--devices", ""},
 			map[string]any{"vm": map[string]any{"devices": []any{}}}},
-		{"beside the file's", "the devices change at", []string{"box", "-f", mem, "--devices", "rtx5090,usb-1"},
-			map[string]any{"vm": map[string]any{"memory": "16Gi", "devices": []any{"rtx5090", "usb-1"}}}},
-		{"the file's again", "the devices change at", []string{"box", "-f", gpu, "--devices", "rtx5090"},
-			map[string]any{"vm": map[string]any{"devices": []any{"rtx5090"}}}},
-		{"with the cores", "the cores and the devices change at box's next restart (livellm restart box)", []string{"box", "--devices", "rtx5090", "--dedicated-cores"},
-			map[string]any{"vm": map[string]any{"devices": []any{"rtx5090"}, "dedicatedCores": true}}},
-		{"an empty file beside them", "the devices change at", []string{"box", "-f", empty, "--devices", "rtx5090"},
-			map[string]any{"vm": map[string]any{"devices": []any{"rtx5090"}}}},
+		{"beside the file's", "the devices change at", []string{"box", "-f", mem, "--devices", "usb-2,usb-1"},
+			map[string]any{"vm": map[string]any{"memory": "16Gi", "devices": []any{"usb-2", "usb-1"}}}},
+		{"the file's again", "the devices change at", []string{"box", "-f", usb2, "--devices", "usb-2"},
+			map[string]any{"vm": map[string]any{"devices": []any{"usb-2"}}}},
+		{"with the cores", "the cores and the devices change at box's next restart (livellm restart box)", []string{"box", "--devices", "usb-2", "--dedicated-cores"},
+			map[string]any{"vm": map[string]any{"devices": []any{"usb-2"}, "dedicatedCores": true}}},
+		{"an empty file beside them", "the devices change at", []string{"box", "-f", empty, "--devices", "usb-2"},
+			map[string]any{"vm": map[string]any{"devices": []any{"usb-2"}}}},
 	} {
 		f := newFakeAPI(t)
 		f.answers["GET /v1/workspace"] = answerJSON(ws)
@@ -146,8 +146,8 @@ func TestSetMachineDevices(t *testing.T) {
 		args []string
 		says string
 	}{
-		"devices on an app":               {[]string{"web", "--devices", "rtx5090"}, "--devices goes with a machine"},
-		"devices the file disagrees with": {[]string{"box", "-f", gpu, "--devices", "usb-1"}, "gpu.json says devices rtx5090 and --devices says devices usb-1: change one of them"},
+		"devices on an app":               {[]string{"web", "--devices", "usb-2"}, "--devices goes with a machine"},
+		"devices the file disagrees with": {[]string{"box", "-f", usb2, "--devices", "usb-1"}, "usb2.json says devices usb-2 and --devices says devices usb-1: change one of them"},
 		"a machine's time zone":           {[]string{"box", "--timezone", "UTC"}, "a machine's time zone is set when it is made (livellm create vm-windows --timezone ZONE); change it on the machine itself"},
 		"a browser's time zone":           {[]string{"shop", "--timezone", "UTC"}, "a browser's time zone: livellm browser locale shop --timezone ZONE"},
 		"an app's time zone":              {[]string{"web", "--timezone", "UTC"}, "--timezone goes with create of a machine or a browser"},
@@ -168,7 +168,7 @@ func TestSetMachineDevices(t *testing.T) {
 // livellm devices prints the API's list; an API without one is named, and
 // an empty list says so on stderr.
 func TestDevicesCommand(t *testing.T) {
-	const list = `{"devices":[{"id":"rtx5090","label":"NVIDIA RTX 5090","kind":"gpu","total":1,"free":0,"here":["box"]}]}`
+	const list = `{"devices":[{"id":"usb-2","label":"The front USB ports","kind":"usb","total":1,"free":0,"here":["box"]}]}`
 	f := newFakeAPI(t)
 	f.answers["GET /v1/machine-devices"] = answerJSON(list)
 	stdout, stderr, err := captured(t, func() error { return cmdDevices(nil) })
@@ -248,9 +248,9 @@ func TestMachineNextDevices(t *testing.T) {
 		status    int
 		body, has string
 	}{
-		{403, `{"error":"NVIDIA RTX 5090 isn't offered to this workspace."}`, "no permission changes that: tell the user"},
-		{409, `{"error":"NVIDIA RTX 5090 is in use by another machine (1 in the cluster)."}`, "livellm devices shows how many are free"},
-		{409, `{"error":"NVIDIA RTX 5090: no node of this cluster has one."}`, "livellm devices shows how many are free"},
+		{403, `{"error":"The front USB ports isn't offered to this workspace."}`, "no permission changes that: tell the user"},
+		{409, `{"error":"The front USB ports is in use by another machine (1 in the cluster)."}`, "livellm devices shows how many are free"},
+		{409, `{"error":"The front USB ports: no node of this cluster has one."}`, "livellm devices shows how many are free"},
 	} {
 		err := machineNext(problemFrom(c.status, []byte(c.body)))
 		var msg map[string]string
