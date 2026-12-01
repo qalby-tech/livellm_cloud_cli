@@ -200,9 +200,10 @@ func cmdDevices([]string) error {
 
 // groupAddresses are where a machine's port groups are reached from
 // outside: each port at its number plus its group's offset, on the host of
-// the machine's own address (ssh, host:port; "" while it has none). A group
-// whose ports the platform hasn't given yet (a mirrored one being made) is
-// listed with none.
+// the machine's own address (ssh, host:port; "" while it has none). A
+// mirrored group, Dynamic or Static, is published at its own numbers, over
+// the group's protocols (neither: TCP). A group whose ports the platform
+// hasn't given yet (a Dynamic one being made) is listed with none.
 func groupAddresses(vm map[string]any, ssh string) []map[string]any {
 	groups, _ := vm["portGroups"].([]any)
 	if len(groups) == 0 {
@@ -218,7 +219,13 @@ func groupAddresses(vm map[string]any, ssh string) []map[string]any {
 		if !ok {
 			continue
 		}
+		mirrored, _ := g["mirrored"].(bool)
 		off := intOf(g["offset"])
+		if mirrored {
+			off = 0
+		}
+		gtcp, _ := g["tcp"].(bool)
+		gudp, _ := g["udp"].(bool)
 		ports := []map[string]any{}
 		list, _ := g["ports"].([]any)
 		for _, rp := range list {
@@ -232,6 +239,9 @@ func groupAddresses(vm map[string]any, ssh string) []map[string]any {
 			}
 			udp, _ := p["udp"].(bool)
 			tcp, _ := p["tcp"].(bool)
+			if mirrored {
+				tcp, udp = gtcp, gudp
+			}
 			e := map[string]any{"port": n, "published": n + off, "tcp": tcp || !udp, "udp": udp}
 			if host != "" {
 				e["address"] = net.JoinHostPort(host, fmt.Sprint(n+off))
@@ -239,8 +249,11 @@ func groupAddresses(vm map[string]any, ssh string) []map[string]any {
 			ports = append(ports, e)
 		}
 		entry := map[string]any{"name": g["name"], "offset": off, "ports": ports}
-		if m, _ := g["mirrored"].(bool); m {
+		if mirrored {
 			entry["mirrored"] = true
+			if n := intOf(g["count"]); n > 0 {
+				entry["count"] = n
+			}
 		}
 		if cidrs, _ := g["allowCIDRs"].([]any); len(cidrs) > 0 {
 			entry["allowCIDRs"] = cidrs

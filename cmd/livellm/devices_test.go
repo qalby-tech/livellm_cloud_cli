@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -222,11 +223,11 @@ func TestConnectMachinePortGroups(t *testing.T) {
 			map[string]any{"port": float64(47998), "published": float64(37998), "address": "203.0.113.10:37998", "tcp": false, "udp": true},
 			map[string]any{"port": float64(48010), "published": float64(38010), "address": "203.0.113.10:38010", "tcp": true, "udp": true},
 		}},
-		{"name": "ftp", "mirrored": true, "offset": float64(0), "allowCIDRs": []any{"198.51.100.0/24"}, "ports": []any{
+		{"name": "ftp", "mirrored": true, "count": float64(2), "offset": float64(0), "allowCIDRs": []any{"198.51.100.0/24"}, "ports": []any{
 			map[string]any{"port": float64(40000), "published": float64(40000), "address": "203.0.113.10:40000", "tcp": true, "udp": false},
 			map[string]any{"port": float64(40001), "published": float64(40001), "address": "203.0.113.10:40001", "tcp": true, "udp": false},
 		}},
-		{"name": "new", "mirrored": true, "offset": float64(0), "ports": []any{}},
+		{"name": "new", "mirrored": true, "count": float64(4), "offset": float64(0), "ports": []any{}},
 	}
 	if !reflect.DeepEqual(out.PortGroups, want) {
 		t.Errorf("portGroups %v, want %v", out.PortGroups, want)
@@ -239,6 +240,85 @@ func TestConnectMachinePortGroups(t *testing.T) {
 	}
 	if g := groupAddresses(map[string]any{}, "203.0.113.10:30022"); g != nil {
 		t.Errorf("no groups: %v", g)
+	}
+}
+
+// A Static group as read back (its count and its named numbers): published
+// at the same numbers, over the group's protocols, whatever a port or a
+// stray offset says.
+func TestConnectStaticPortGroup(t *testing.T) {
+	f := newFakeAPI(t)
+	f.answers["POST /v1/workloads/box/connect"] = answerJSON(`{"type":"vm-windows","tool":"ssh"}`)
+	f.answers["GET /v1/status"] = answerJSON(`{"workloads":[{"id":"box","ssh":"203.0.113.10:30022"}]}`)
+	f.answers["GET /v1/workspace"] = answerJSON(`{"spec":{"workloads":[{"id":"box","type":"vm-windows","vm":{"portGroups":[
+		{"name":"stream","mirrored":true,"count":3,"tcp":true,"udp":true,"offset":7,"ports":[{"port":31984,"tcp":true,"udp":true},{"port":31985},{"port":31990,"tcp":true,"udp":true}]},
+		{"name":"voice","mirrored":true,"count":1,"udp":true,"ports":[{"port":32000,"tcp":true}]}]}}]}}`)
+	stdout, _, err := captured(t, func() error { return cmdConnect([]string{"box"}) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		PortGroups []map[string]any `json:"portGroups"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &out); err != nil {
+		t.Fatalf("%v: %s", err, stdout)
+	}
+	port := func(n float64, tcp, udp bool) any {
+		return map[string]any{"port": n, "published": n, "address": "203.0.113.10:" + strconv.FormatFloat(n, 'f', -1, 64), "tcp": tcp, "udp": udp}
+	}
+	want := []map[string]any{
+		{"name": "stream", "mirrored": true, "count": float64(3), "offset": float64(0), "ports": []any{
+			port(31984, true, true), port(31985, true, true), port(31990, true, true)}},
+		{"name": "voice", "mirrored": true, "count": float64(1), "offset": float64(0), "ports": []any{
+			port(32000, false, true)}},
+	}
+	if !reflect.DeepEqual(out.PortGroups, want) {
+		t.Errorf("portGroups %v, want %v", out.PortGroups, want)
+	}
+}
+
+// A Static group (ports, no count) and a group as read back (count and
+// ports) reach the API as the file holds them, on a create and on a set.
+func TestStaticPortGroupPassesThrough(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		_ = os.WriteFile(p, []byte(body), 0o600)
+		return p
+	}
+	static := `{"name":"stream","mirrored":true,"tcp":true,"udp":true,"ports":[{"port":31984},{"port":31985}]}`
+	readBack := `{"name":"stream","mirrored":true,"count":2,"tcp":true,"udp":true,"ports":[{"port":31984,"tcp":true,"udp":true},{"port":31985,"tcp":true,"udp":true}]}`
+	for _, g := range []string{static, readBack} {
+		var group map[string]any
+		if err := json.Unmarshal([]byte(g), &group); err != nil {
+			t.Fatal(err)
+		}
+		create := write("create.json", `{"id":"box","portGroups":[`+g+`]}`)
+		f := newFakeAPI(t)
+		if err := cmdCreate([]string{"vm-windows", "-f", create}); err != nil {
+			t.Fatalf("create: %v", err)
+		}
+		w := writesOf(f)
+		if len(w) != 1 || w[0].method != "POST" {
+			t.Fatalf("create sent %v", w)
+		}
+		if got := bodyOf(t, w[0])["portGroups"]; !reflect.DeepEqual(got, []any{group}) {
+			t.Errorf("create sent %v, want %v", got, group)
+		}
+
+		set := write("set.json", `{"vm":{"portGroups":[`+g+`]}}`)
+		f = newFakeAPI(t)
+		if err := cmdSet([]string{"box", "-f", set}); err != nil {
+			t.Fatalf("set: %v", err)
+		}
+		w = writesOf(f)
+		if len(w) != 1 || w[0].method != "PATCH" || w[0].path != "/v1/workloads/box" {
+			t.Fatalf("set sent %v", w)
+		}
+		vm, _ := bodyOf(t, w[0])["vm"].(map[string]any)
+		if got := vm["portGroups"]; !reflect.DeepEqual(got, []any{group}) {
+			t.Errorf("set sent %v, want %v", got, group)
+		}
 	}
 }
 

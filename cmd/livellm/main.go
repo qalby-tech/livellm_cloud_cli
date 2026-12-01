@@ -44,6 +44,8 @@ const usage = `livellm — your machines, browsers, apps and databases.
   livellm rdp ID [--ttl 8h] [-o FILE]        a Windows or Ubuntu desktop machine's Remote Desktop file
   livellm screenshot ID [--width PX] [-o FILE]
                                              a picture of its screen (JPEG)
+  livellm screen-server ID                   a Windows machine's screen server: working, installing, failed, none
+  livellm screen-server install ID           install it on a machine made before it, or try a failed install again
   livellm reservations                       machines agents are holding
   livellm hosts                              where resources can run: hosts, regions, free room
                                              (a location takes a host that is ready and schedulable)
@@ -52,6 +54,8 @@ const usage = `livellm — your machines, browsers, apps and databases.
                                              (servers of one speed: none to choose)
   livellm devices                            the USB devices a machine can be given (a controller, one device):
                                              how many are free, and this workspace's machines that have one
+  livellm node-ports                         the port range for mirrored port groups, and this workspace's
+                                             numbers in use (port, resource, group)
 
   livellm gpu models [--use machine|apps] [--from T --to T]
                                              the GPUs you can rent: price an hour, how many are free now
@@ -118,8 +122,9 @@ const usage = `livellm — your machines, browsers, apps and databases.
           [--no-private-network]             in a network only this workspace's machines share (left out:
                                              the next free one, where there is a private network);
                                              --no-private-network: none; fixed once made
-                                             a machine's port groups go in the file: "portGroups"
-                                             (livellm connect ID says where they are published)
+                                             a machine's port groups go in the file: "portGroups"; a mirrored
+                                             group is Dynamic ("count") or Static ("ports": livellm node-ports
+                                             lists the range); livellm connect ID says where they are published
   livellm create apps -f FILE                an app of several services and its databases, at once:
                                              {"apps": [...], "databases": [...]} (links in each app's "databases")
           [--join APP]                       add them to an existing app: they take its stack (one on its own gets
@@ -318,6 +323,10 @@ func main() {
 		err = cmdCores(args)
 	case "devices", "machine-devices":
 		err = cmdDevices(args)
+	case "node-ports":
+		err = cmdNodePorts(args)
+	case "screen-server":
+		err = cmdScreenServer(args)
 	case "wait":
 		err = cmdWait(args)
 	case "database", "db":
