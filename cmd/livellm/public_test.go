@@ -92,6 +92,7 @@ func TestSetMachinePublic(t *testing.T) {
 		{"off", []string{"box", "--public=false"}, map[string]any{"vm": map[string]any{"public": false}}},
 		{"beside the file", []string{"box", "-f", mem, "--public=false"}, map[string]any{"vm": map[string]any{"memory": "2Gi", "public": false}}},
 		{"the file alone", []string{"box", "-f", mem}, map[string]any{"vm": map[string]any{"memory": "2Gi"}}},
+		{"beside the cores", []string{"box", "--cores", "2", "--public=false"}, map[string]any{"vm": map[string]any{"cpus": float64(2), "public": false}}},
 		{"as the file says", []string{"box", "-f", off, "--public=false"}, map[string]any{"vm": map[string]any{"public": false}}},
 	} {
 		f := newFakeAPI(t)
@@ -138,10 +139,10 @@ func TestPublicRefusalsInTheAPIsWords(t *testing.T) {
 		code, msg string
 		create    bool
 	}{
-		{"public_switch_off", "workload box: a machine's public address can't be turned off here", false},
-		{"public_address_none_left", "workload box: no public address is free", true},
-		{"public_address_cap", "workload box: this account holds all the public addresses it may", false},
-		{"public_ports_taken", "workload box: port group stream's numbers 7000-7010 were taken", false},
+		{"public_switch_off", "The public address switch isn't on for this cluster yet.", false},
+		{"public_address_none_left", "No public addresses are left here. Try again later.", true},
+		{"public_address_cap", "This account has all the public addresses it can hold.", false},
+		{"public_ports_taken", "Ports 7000-7010 of group stream are in use elsewhere. Remove the group or try again later.", false},
 	} {
 		f := newFakeAPI(t)
 		f.answers["GET /v1/workspace"] = answerJSON(publicWorkspace)
