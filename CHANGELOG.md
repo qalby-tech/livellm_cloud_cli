@@ -3,6 +3,18 @@
 Releasing: add an entry below, then tag `vX.Y.Z`. CI builds a binary for each
 platform and attaches them to the GitHub release.
 
+## 0.18.0
+
+- A machine's public address: `--public=true|false` on `create` (sent as
+  `"public"`; left out, the workspace's default) and on `set` (in its `"vm"`
+  block; left out, kept), each agreeing with the file's. `--public false`
+  (a space, not =) is refused. `ls`, `connect` and `status ID` print a
+  machine's `public` and its `publicAddress` (where the cluster gives each
+  machine its own); `status ID` of a machine reads its settings for that.
+- Refusals in the API's words, exit 4: `public_switch_off`,
+  `public_address_none_left`, `public_address_cap`, `public_ports_taken`.
+- Needs LiveLLM API 0.97 or newer: an older one ignores `"public"`.
+
 ## 0.17.0
 
 - Static port groups: a mirrored group is Dynamic (`count`, no `ports`) or
