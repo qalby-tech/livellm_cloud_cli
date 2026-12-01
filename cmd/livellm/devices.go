@@ -213,6 +213,12 @@ func groupAddresses(vm map[string]any, ssh string) []map[string]any {
 	if h, _, err := net.SplitHostPort(ssh); err == nil {
 		host = h
 	}
+	// a machine with its own public address publishes every group's ports at
+	// their own numbers there (the API's addresses read: offset 0)
+	own, _ := vm["publicAddress"].(string)
+	if own != "" {
+		host = own
+	}
 	out := []map[string]any{}
 	for _, raw := range groups {
 		g, ok := raw.(map[string]any)
@@ -221,7 +227,7 @@ func groupAddresses(vm map[string]any, ssh string) []map[string]any {
 		}
 		mirrored, _ := g["mirrored"].(bool)
 		off := intOf(g["offset"])
-		if mirrored {
+		if mirrored || own != "" {
 			off = 0
 		}
 		gtcp, _ := g["tcp"].(bool)

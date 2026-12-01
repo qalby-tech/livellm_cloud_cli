@@ -5,6 +5,8 @@ platform and attaches them to the GitHub release.
 
 ## 0.18.0
 
+- `connect` on a machine with its own public address shows its port groups
+  there at their own numbers (the offset applies only on a shared address).
 - A machine's public address: `--public=true|false` on `create` (sent as
   `"public"`; left out, the workspace's default) and on `set` (in its `"vm"`
   block; left out, kept), each agreeing with the file's. `--public false`

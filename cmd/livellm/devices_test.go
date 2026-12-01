@@ -387,3 +387,18 @@ func TestBrowserAPICreateDedicatedCores(t *testing.T) {
 		}
 	}
 }
+
+// A machine with its own public address: a shifted group's ports are there at
+// their own numbers, whatever offset the group holds.
+func TestGroupAddressesOwnAddress(t *testing.T) {
+	vm := map[string]any{"publicAddress": "198.51.100.7", "portGroups": []any{
+		map[string]any{"name": "game", "offset": float64(23000), "ports": []any{map[string]any{"port": float64(7000)}, map[string]any{"port": float64(7001), "udp": true}}}}}
+	g := groupAddresses(vm, "198.51.100.7:22")
+	if len(g) != 1 || g[0]["offset"] != 0 {
+		t.Fatalf("groups %v", g)
+	}
+	ps := g[0]["ports"].([]map[string]any)
+	if ps[0]["published"] != 7000 || ps[0]["address"] != "198.51.100.7:7000" || ps[1]["address"] != "198.51.100.7:7001" {
+		t.Errorf("ports %v", ps)
+	}
+}
