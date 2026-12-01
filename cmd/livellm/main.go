@@ -18,7 +18,8 @@ const usage = `livellm — your machines, browsers, apps and databases.
           [--wait]                           run it again to finish (--wait: stay until allowed)
   livellm logout                             end this sign-in
   livellm whoami                             workspace, plan and usage (and the range and gateway of
-                                             its machines' private network, where there is one)
+                                             its machines' private network, where there is one;
+                                             publicSwitch and publicDefault)
 
   livellm ls [--type TYPE]                   everything, with its state (a database: its engine;
                                              an object storage of 3 servers: how many are ready;
@@ -160,7 +161,9 @@ const usage = `livellm — your machines, browsers, apps and databases.
           [--gpu RENTAL | --no-gpu]          a machine's, an app's or a Desktop App's GPU rental, or none
                                              (left out: kept)
           [--public=true|false]              a machine's public address (left out: kept); must agree
-                                             with the file's "vm" "public"
+                                             with the file's "vm" "public"; a machine made before API
+                                             0.97 (a desktop's Remote Desktop): --public=false, then
+                                             --public=true
   livellm build ID [--wait] [--timeout 30m]  build an app from its repository
   livellm builds ID                          an app's builds
   livellm deploy ID BUILD                    run an earlier build again

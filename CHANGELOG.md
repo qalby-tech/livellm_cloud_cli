@@ -14,6 +14,11 @@ platform and attaches them to the GitHub release.
 - Refusals in the API's words, exit 4: `public_switch_off`,
   `public_address_none_left`, `public_address_cap`, `public_ports_taken`.
 - Needs LiveLLM API 0.97 or newer: an older one ignores `"public"`.
+- A machine made before API 0.97 reads `public: true` with nothing stored:
+  `set ID --public=true` leaves it so, and a desktop's Remote Desktop stays
+  unpublished. `set ID --public=false`, then `--public=true`, publishes it
+  (the off needs the workspace's `publicSwitch`).
+- `whoami` prints the workspace's `publicSwitch` and `publicDefault`.
 
 ## 0.17.0
 

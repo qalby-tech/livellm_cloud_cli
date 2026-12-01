@@ -38,6 +38,11 @@ func cmdWhoami([]string) error {
 			Range   string `json:"range"`
 			Gateway string `json:"gateway,omitempty"`
 		} `json:"privateNetwork"`
+		// PublicSwitch: whether a machine's public address may be turned
+		// off here; PublicDefault: what a create that leaves it out gets.
+		// Absent from an API older than 0.97.
+		PublicSwitch  *bool `json:"publicSwitch"`
+		PublicDefault *bool `json:"publicDefault"`
 	}
 	if err := call("GET", "/v1/workspace", nil, &ws); err != nil {
 		return err
@@ -45,6 +50,12 @@ func cmdWhoami([]string) error {
 	out := map[string]any{"workspace": ws.Name, "plan": ws.Plan}
 	if ws.PrivateNetwork != nil && ws.PrivateNetwork.Range != "" {
 		out["privateNetwork"] = ws.PrivateNetwork
+	}
+	if ws.PublicSwitch != nil {
+		out["publicSwitch"] = *ws.PublicSwitch
+	}
+	if ws.PublicDefault != nil {
+		out["publicDefault"] = *ws.PublicDefault
 	}
 	if os.Getenv("LIVELLM_API_KEY") != "" {
 		out["signedInWith"] = "api key"

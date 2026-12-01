@@ -245,3 +245,43 @@ func TestPublicShown(t *testing.T) {
 		t.Errorf("status box, settings unread: %v", m)
 	}
 }
+
+// whoami prints the workspace's publicSwitch and publicDefault where the API
+// answers them (0.97), and neither from an older one.
+func TestWhoamiPublicSettings(t *testing.T) {
+	f := newFakeAPI(t)
+	f.answers["GET /v1/workspace"] = answerJSON(`{"name":"ws","plan":"pro","publicSwitch":false,"publicDefault":true}`)
+	out, _, err := captured(t, cmdWhoamiNoArgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := printed(t, out); m["publicSwitch"] != false || m["publicDefault"] != true {
+		t.Errorf("whoami: %v", m)
+	}
+	f.answers["GET /v1/workspace"] = answerJSON(`{"name":"ws","plan":"pro"}`)
+	out, _, err = captured(t, cmdWhoamiNoArgs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := printed(t, out); m["publicSwitch"] != nil || m["publicDefault"] != nil {
+		t.Errorf("whoami from an older API: %v", m)
+	}
+}
+
+// A machine made before API 0.97 reads public: true with nothing stored, and
+// --public=true alone changes nothing there: the usage and the README name
+// the route that does (off, then on) and where the switch is read.
+func TestPublicOnAnOlderMachineDocumented(t *testing.T) {
+	if !strings.Contains(usage, "--public=false, then") {
+		t.Error("usage: set --public names no off-then-on route for a machine made before 0.97")
+	}
+	readme, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"`set ID --public=false`", "then `set ID --public=true`", "`publicSwitch`\n(`whoami`)"} {
+		if !strings.Contains(string(readme), want) {
+			t.Errorf("README lacks %q", want)
+		}
+	}
+}

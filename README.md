@@ -423,6 +423,14 @@ gives each machine its own, its `publicAddress`. Refusals come in the API's
 words: `public_switch_off`, `public_address_none_left`, `public_address_cap`,
 `public_ports_taken`. Needs LiveLLM API 0.97 or newer.
 
+A machine made before LiveLLM API 0.97 has no stored `public` and reads
+`public: true`. On it, `set ID --public=true` changes nothing (the API keeps
+the value unset), so a desktop machine's Remote Desktop (3389) stays
+unpublished. To publish it, turn it off, then on: `set ID --public=false`,
+then `set ID --public=true`. The off needs the workspace's `publicSwitch`
+(`whoami`), else `public_switch_off`; where the address is shared, the
+machine's ports get new numbers.
+
 Ports published together go in a machine's `"portGroups"`: each group keeps
 its ports' numbers inside the machine and is published at those numbers plus
 one offset LiveLLM picks, so the gaps between them stay. A mirrored group is
@@ -446,6 +454,7 @@ livellm create vm-ubuntu -f db-box.json --private-address 172.16.0.20   # its pr
 livellm create vm-ubuntu -f solo.json --no-private-network                # none
 livellm create vm-ubuntu -f lab.json --public=false     # no public address
 livellm set lab --public=true                              # public again
+livellm set desk --public=false && livellm set desk --public=true   # a desktop made before 0.97: its Remote Desktop too
 livellm set usb-box --devices ''                           # then: livellm restart usb-box
 echo '{"vm": {"portGroups": [{"name": "stream",
   "ports": [{"port": 47984}, {"port": 47989}, {"port": 48010},
