@@ -417,12 +417,18 @@ refused in the API's words.
 Ports published together go in a machine's `"portGroups"`: each group keeps
 its ports' numbers inside the machine and is published at those numbers plus
 one offset LiveLLM picks, so the gaps between them stay. A mirrored group is
-published at the same numbers inside and out, which LiveLLM picks (`count` of
-them: a passive FTP range, or a game-streaming server such as Sunshine, which
-tells its client its own port numbers, so set its base port inside them). A group is open to any address unless its
-`allowCIDRs` names some. `livellm connect box` lists where each port is
-published (`portGroups[].ports[].address`). A set that leaves `portGroups`
-out keeps them; `[]` removes them all.
+published at the same numbers inside and out (a passive FTP range, or a
+game-streaming server such as Sunshine, which tells its client its own port
+numbers). Its allocation is Dynamic (`count`, no `ports`: LiveLLM picks that
+many free numbers in a row) or Static (`ports`, no `count`: the exact numbers,
+each free and inside the range `livellm node-ports` prints, else
+`group_ports_outside_range` or `group_ports_taken`); a mirrored group's
+protocols are its own `tcp` and `udp`. Once saved it is read back with both
+`count` and `ports` and keeps its numbers when sent back as read or with
+`count` alone; `ports` with no `count` names new ones. A group is open to any
+address unless its `allowCIDRs` names some. `livellm connect box` lists where
+each port is published (`portGroups[].ports[].address`). A set that leaves
+`portGroups` out keeps them; `[]` removes them all.
 
 ```sh
 livellm devices                                            # what a machine can be given
@@ -435,6 +441,10 @@ echo '{"vm": {"portGroups": [{"name": "stream",
             {"port": 47998, "udp": true}, {"port": 47999, "udp": true},
             {"port": 48000, "udp": true}, {"port": 48002, "udp": true}]}]}}' > groups.json
 livellm set gpu-box -f groups.json
+livellm node-ports                                         # the range, and the numbers in use
+echo '{"vm": {"portGroups": [{"name": "sunshine", "mirrored": true, "tcp": true, "udp": true,
+  "ports": [{"port": 31984}, {"port": 31985}, {"port": 31986}]}]}}' > static.json
+livellm set gpu-box -f static.json                         # Static: these exact numbers
 livellm connect gpu-box                                    # where each port is published
 ```
 
@@ -450,6 +460,8 @@ livellm alerts web                              # which alerts web gets, and at 
 livellm alerts set web --memory 97 --down off   # its own memory level; no down alerts
 livellm driver box                              # box's NVIDIA driver: working, installing, restart needed…
 livellm driver install box                      # a machine made before the driver program gets it
+livellm screen-server win-gpu                   # a Windows machine's screen server: working, installing…
+livellm screen-server install win-gpu           # a machine made before it gets it
 livellm rdp win-lab -o win-lab.rdp              # a Windows machine's Remote Desktop file
 livellm screenshot win-lab -o now.jpg           # a picture of its screen
 livellm keys set -f ~/.ssh/id_ed25519.pub       # the workspace's SSH keys, replaced
@@ -635,6 +647,15 @@ machine made before it, or tries a failed install again. It answers at once
 (`installing`) and the install runs in the machine (up to 20 minutes); an
 Ubuntu machine may then ask for one restart (`restart-needed`). The platform
 never restarts the machine for it. The machine must be running.
+
+`screen-server ID` prints a Windows machine's screen server as the API
+answers it (`state`: working, installing, failed, none or unsupported;
+`detail`; the end of its `log`) plus a `summary` and, where something is to
+be done, `next`. The console shows a GPU machine's desktop through it. Every
+Windows machine made on LiveLLM API 0.103.7 or newer has it; `screen-server
+install ID` puts it on a machine made before it, or tries a failed install
+again (the API answers within about 45 s; the install then runs for a few
+minutes). Nothing restarts. The machine must be running.
 
 CPU and memory alerts open after 5 minutes at or over the level, a disk alert
 at once; turning a kind off closes its open alert within a minute, with no

@@ -3,8 +3,22 @@
 Releasing: add an entry below, then tag `vX.Y.Z`. CI builds a binary for each
 platform and attaches them to the GitHub release.
 
-## Unreleased
+## 0.17.0
 
+- Static port groups: a mirrored group is Dynamic (`count`, no `ports`) or
+  Static (`ports`, no `count`: the exact numbers, inside the cluster's range
+  and free, else `group_ports_outside_range` or `group_ports_taken`). Both go
+  through `create` and `set` as the file holds them. `connect` prints a
+  mirrored group at its own numbers over the group's `tcp`/`udp`, with its
+  `count`.
+- `livellm node-ports`: the range for mirrored groups (`from`, `to`) and this
+  workspace's numbers in use (`inUse`: port, resource, group).
+- A Windows machine's screen server: `livellm screen-server ID` (its state
+  with a `summary`, and `next` where something is to be done) and `livellm
+  screen-server install ID` (a machine made before it, or a failed install
+  again; waits up to 3 minutes for the API's answer).
+- Static groups, `node-ports` and `screen-server` need LiveLLM API 0.103.7
+  or newer; on an older one the two commands say so.
 - `livellm devices` and `--devices` are USB only (a controller or one
   device): a machine's GPU is one of the workspace's GPUs, given with
   `--gpu`. The API refuses a GPU named in devices (`gpu_not_a_device`).
