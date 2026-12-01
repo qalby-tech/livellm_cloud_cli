@@ -414,6 +414,15 @@ workspace's `privateNetwork`: its `range` and `gateway`. An address outside
 the range, one of its first ten or its last, or one another machine has is
 refused in the API's words.
 
+A machine's public address: `create … --public=true|false` (or `"public"` in
+the file; left out, the workspace's default) and `set ID --public=true|false`
+(left out: kept). Each must agree with the file. Turning it on with an empty
+`allowCIDRs` stores `0.0.0.0/0`; turning it off keeps the list. `ls`,
+`connect` and `status ID` print a machine's `public` and, where the cluster
+gives each machine its own, its `publicAddress`. Refusals come in the API's
+words: `public_switch_off`, `public_address_none_left`, `public_address_cap`,
+`public_ports_taken`. Needs LiveLLM API 0.97 or newer.
+
 Ports published together go in a machine's `"portGroups"`: each group keeps
 its ports' numbers inside the machine and is published at those numbers plus
 one offset LiveLLM picks, so the gaps between them stay. A mirrored group is
@@ -435,6 +444,8 @@ livellm devices                                            # what a machine can 
 livellm create vm-windows -f usb-box.json --devices station-usb --timezone Europe/Berlin
 livellm create vm-ubuntu -f db-box.json --private-address 172.16.0.20   # its private address
 livellm create vm-ubuntu -f solo.json --no-private-network                # none
+livellm create vm-ubuntu -f lab.json --public=false     # no public address
+livellm set lab --public=true                              # public again
 livellm set usb-box --devices ''                           # then: livellm restart usb-box
 echo '{"vm": {"portGroups": [{"name": "stream",
   "ports": [{"port": 47984}, {"port": 47989}, {"port": 48010},

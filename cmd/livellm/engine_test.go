@@ -256,7 +256,8 @@ func TestListAndStatusShowCamoufox(t *testing.T) {
 }
 
 // status makes the one call it always made, browsers or not: the engine
-// comes in the API's own answer.
+// comes in the API's own answer. Only status ID of a machine reads its
+// settings too (its public setting, public_test.go).
 func TestStatusReadsNoSettings(t *testing.T) {
 	f := newFakeAPI(t)
 	f.answers["GET /v1/status"] = answerJSON(`{"workloads":[{"id":"web","type":"pod","phase":"Running"},{"id":"shop","type":"browser","phase":"Running"}]}`)

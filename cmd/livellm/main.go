@@ -22,15 +22,17 @@ const usage = `livellm — your machines, browsers, apps and databases.
 
   livellm ls [--type TYPE]                   everything, with its state (a database: its engine;
                                              an object storage of 3 servers: how many are ready;
-                                             a machine: its private address)
-  livellm status [ID]                        how things are running right now
+                                             a machine: its private address, public and
+                                             its public address)
+  livellm status [ID]                        how things are running right now (a machine: public
+                                             and its public address too)
   livellm wait ID [--timeout 15m]            until it is ready (exits non-zero if it isn't)
   livellm install ID                         a new machine's way to its first boot
   livellm database ID                        a database's instances, live
   livellm logs ID [--lines N]                recent logs, and restarts
   livellm connect ID [--tool TOOL]           how to reach it (a Camoufox browser: its Playwright address;
-                                             a machine: its SSH address, its private address, and where
-                                             its port groups are)
+                                             a machine: its SSH address, its private address, public and
+                                             its public address, and where its port groups are)
           [--screen-width PX] [--format png|jpeg]
   livellm exec ID "COMMAND"                  run a command on a machine (PowerShell on Windows)
           [--session S] [--timeout N]   (waits until it ends, up to --timeout)
@@ -122,6 +124,8 @@ const usage = `livellm — your machines, browsers, apps and databases.
           [--no-private-network]             in a network only this workspace's machines share (left out:
                                              the next free one, where there is a private network);
                                              --no-private-network: none; fixed once made
+          [--public=true|false]              a machine: its public address (left out: the workspace's
+                                             default); must agree with the file's "public"
                                              a machine's port groups go in the file: "portGroups"; a mirrored
                                              group is Dynamic ("count") or Static ("ports": livellm node-ports
                                              lists the range); livellm connect ID says where they are published
@@ -155,6 +159,8 @@ const usage = `livellm — your machines, browsers, apps and databases.
                                              at its next restart; must agree with the file's "vm" "devices"
           [--gpu RENTAL | --no-gpu]          a machine's, an app's or a Desktop App's GPU rental, or none
                                              (left out: kept)
+          [--public=true|false]              a machine's public address (left out: kept); must agree
+                                             with the file's "vm" "public"
   livellm build ID [--wait] [--timeout 30m]  build an app from its repository
   livellm builds ID                          an app's builds
   livellm deploy ID BUILD                    run an earlier build again

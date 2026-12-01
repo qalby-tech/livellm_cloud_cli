@@ -88,6 +88,11 @@ type resource struct {
 	// PrivateAddress: a machine's own fixed address in the workspace's
 	// private network, absent on one without.
 	PrivateAddress string `json:"privateAddress,omitempty"`
+	// Public: whether a machine's public address is on, absent where the
+	// API says nothing (before API 0.97); PublicAddress its own public
+	// address, where the cluster gives each machine one.
+	Public        *bool  `json:"public,omitempty"`
+	PublicAddress string `json:"publicAddress,omitempty"`
 }
 
 type coreStatus struct {
@@ -122,6 +127,8 @@ func resources() ([]resource, error) {
 				VM *struct {
 					Databases      []map[string]any `json:"databases"`
 					PrivateAddress string           `json:"privateAddress"`
+					Public         *bool            `json:"public"`
+					PublicAddress  string           `json:"publicAddress"`
 				} `json:"vm"`
 				Desktop *struct {
 					Databases []map[string]any `json:"databases"`
@@ -175,6 +182,9 @@ func resources() ([]resource, error) {
 			r.Databases = w.Pod.Databases
 		case w.VM != nil:
 			r.Databases, r.PrivateAddress = w.VM.Databases, w.VM.PrivateAddress
+			if isMachine(w.Type) {
+				r.Public, r.PublicAddress = w.VM.Public, w.VM.PublicAddress
+			}
 		case w.Desktop != nil:
 			r.Databases = w.Desktop.Databases
 		}
@@ -247,6 +257,13 @@ func cmdStatus(args []string) error {
 	if list, ok := live["workloads"].([]any); ok {
 		for _, raw := range list {
 			if w, ok := raw.(map[string]any); ok && w["id"] == id {
+				// A machine's public setting lives in its settings: one
+				// more read, for a machine alone (a failed one adds nothing).
+				if t, _ := w["type"].(string); isMachine(t) {
+					if spec, err := findWorkload(id); err == nil {
+						showPublic(spec, w)
+					}
+				}
 				return print(w)
 			}
 		}
@@ -337,6 +354,7 @@ func cmdConnect(args []string) error {
 					out["privateMac"] = mac
 				}
 			}
+			showPublic(w, out)
 		}
 	}
 	fillRawAddresses(id, out)
@@ -566,6 +584,7 @@ func cmdCreate(args []string) error {
 	devices := addDevicesFlag(fs)
 	private := addPrivateFlags(fs)
 	gpu := addGPUFlags(fs)
+	public := addPublicFlag(fs)
 	_ = fs.Parse(rest)
 	if err := reachLeftovers(fs, reach); err != nil {
 		return err
@@ -574,6 +593,9 @@ func cmdCreate(args []string) error {
 		return err
 	}
 	if err := privateLeftovers(private); err != nil {
+		return err
+	}
+	if err := publicLeftovers(public); err != nil {
 		return err
 	}
 	// A database has no setting: only what links it reaches it. Nothing
@@ -619,6 +641,9 @@ func cmdCreate(args []string) error {
 	}
 	if private.given() && !isMachine(kind) {
 		return errors.New(privateOnMachines)
+	}
+	if public.given() && !isMachine(kind) {
+		return errors.New(publicOnMachines)
 	}
 	if gpu.given() && !gpuKind(kind) {
 		return errors.New(gpuKindsMsg)
@@ -764,6 +789,9 @@ func cmdCreate(args []string) error {
 			return err
 		}
 		if err := withPrivateNetwork(kind, body, *file, private); err != nil {
+			return err
+		}
+		if err := withPublic(kind, body, *file, public); err != nil {
 			return err
 		}
 	}
@@ -1246,11 +1274,15 @@ func cmdSet(args []string) error {
 	cores := addCoreFlags(fs)
 	devices := addDevicesFlag(fs)
 	gpu := addGPUFlags(fs)
+	public := addPublicFlag(fs)
 	fs.String("timezone", "", "refused: a machine's time zone is set when it is made, a browser's with browser locale")
 	fs.String("private-address", "", "refused: a machine's private address is chosen when it is made")
 	fs.Bool("no-private-network", false, "refused: a machine's private address is chosen when it is made")
 	_ = fs.Parse(rest)
 	if err := coresLeftovers(cores); err != nil {
+		return err
+	}
+	if err := publicLeftovers(public); err != nil {
 		return err
 	}
 	changes, _, err := cores.changes()
@@ -1265,8 +1297,8 @@ func cmdSet(args []string) error {
 		kind, _ := workloadType(id)
 		return setPrivateRefusal(kind)
 	}
-	if *file == "" && len(changes) == 0 && !devices.given() && !gpu.given() {
-		return fmt.Errorf("pass the changes with -f changes.json, e.g. {\"pod\": {\"cpu\": \"1\"}}, --dedicated-cores[=false], --gpu RENTAL or --no-gpu, or a machine's --cores, --core-speed, --mixed-speeds or --devices")
+	if *file == "" && len(changes) == 0 && !devices.given() && !gpu.given() && !public.given() {
+		return fmt.Errorf("pass the changes with -f changes.json, e.g. {\"pod\": {\"cpu\": \"1\"}}, --dedicated-cores[=false], --gpu RENTAL or --no-gpu, or a machine's --cores, --core-speed, --mixed-speeds, --devices or --public=true|false")
 	}
 	patch := map[string]any{}
 	if *file != "" {
@@ -1277,7 +1309,7 @@ func cmdSet(args []string) error {
 		if err := json.Unmarshal(raw, &patch); err != nil {
 			return fmt.Errorf("%s isn't a JSON object: %w", *file, err)
 		}
-		if len(patch) == 0 && len(changes) == 0 && !devices.given() && !gpu.given() {
+		if len(patch) == 0 && len(changes) == 0 && !devices.given() && !gpu.given() && !public.given() {
 			return fmt.Errorf("%s changes nothing", *file)
 		}
 		// A machine's time zone was written into it when it was made: a
@@ -1304,7 +1336,7 @@ func cmdSet(args []string) error {
 			return err
 		}
 	}
-	if len(changes) > 0 || devices.given() || gpu.given() {
+	if len(changes) > 0 || devices.given() || gpu.given() || public.given() {
 		found, err := findWorkload(id)
 		if err != nil {
 			return err
@@ -1316,6 +1348,9 @@ func cmdSet(args []string) error {
 		}
 		if devices.given() && !isMachine(kind) {
 			return fmt.Errorf("--devices goes with a machine: vm-ubuntu, vm-ubuntu-desktop or vm-windows")
+		}
+		if public.given() && !isMachine(kind) {
+			return errors.New(publicOnMachines)
 		}
 	}
 	// The GPU goes into the kind's own block (vm, pod or desktop), beside
@@ -1388,6 +1423,19 @@ func cmdSet(args []string) error {
 			vm = map[string]any{}
 		}
 		if err := withDevices(kind, vm, *file, devices); err != nil {
+			return err
+		}
+		patch["vm"] = vm
+	}
+	if public.given() {
+		vm, ok := patch["vm"].(map[string]any)
+		if patch["vm"] != nil && !ok {
+			return fmt.Errorf("%s: \"vm\" isn't an object", *file)
+		}
+		if vm == nil {
+			vm = map[string]any{}
+		}
+		if err := withPublic(kind, vm, *file, public); err != nil {
 			return err
 		}
 		patch["vm"] = vm
